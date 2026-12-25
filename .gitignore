@@ -53,3 +53,8 @@ firebase-debug.log
 
 # App bundles (build output)
 *.app/
+
+# Local builds and release files
+dist/
+*.log
+*.zip

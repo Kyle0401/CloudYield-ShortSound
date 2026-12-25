@@ -1,3 +1,4 @@
+// Local short-sound filtering changes, 2026-12-26. GPL-3.0.
 //
 //  MenuBarController.swift
 //  StillMusicWhenBack
@@ -57,6 +58,19 @@ class MenuBarController: NSObject {
         }
 
         menu?.addItem(NSMenuItem.separator())
+
+        let filterItem = NSMenuItem(title: "短音过滤", action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: "短音过滤")
+        filterItem.submenu = submenu
+        for ms in SoundDelay.choices {
+            let item = NSMenuItem(title: SoundDelay.label(ms), action: #selector(setDelay(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = ms
+            item.state = ms == SoundDelay.milliseconds ? .on : .off
+            submenu.addItem(item)
+        }
+        menu?.addItem(filterItem)
+        logInfo("短音过滤已加载，触发时间 " + SoundDelay.label(SoundDelay.milliseconds), module: "MenuBar")
 
         // 开机自启
         launchAtLoginMenuItem = NSMenuItem(
@@ -155,6 +169,15 @@ class MenuBarController: NSObject {
 
     // MARK: - Actions
 
+    @objc private func setDelay(_ sender: NSMenuItem) {
+        guard SoundDelay.choices.contains(sender.tag) else { return }
+        UserDefaults.standard.set(sender.tag, forKey: SoundDelay.key)
+        for item in sender.menu?.items ?? [] {
+            item.state = item.tag == sender.tag ? .on : .off
+        }
+        logInfo("下次出声起生效，触发时间 " + SoundDelay.label(sender.tag), module: "MenuBar")
+    }
+
     @objc private func toggleLaunchAtLogin() {
         LaunchAtLoginManager.toggle()
         launchAtLoginMenuItem?.state = LaunchAtLoginManager.isEnabled ? .on : .off
@@ -175,7 +198,7 @@ class MenuBarController: NSObject {
         let alert = NSAlert()
         alert.messageText = "CloudYield"
         alert.informativeText = """
-        版本: 1.2.0
+        版本 1.2.2 · 本地短音过滤版
         作者: lhish
         开源地址: github.com/lhish/CloudYield
 
@@ -184,7 +207,7 @@ class MenuBarController: NSObject {
         功能特性：
         • 检测到其他应用播放音频时自动暂停网易云
         • 其他应用停止播放并保持 2 秒静音后自动恢复网易云
-        • 暂停触发 0.02 秒级别，恢复更稳不抖
+        • 短音过滤可在菜单栏调整，默认 1 秒
 
         工作原理：
         • macOS 14.2+: 使用 Process Tap 检测其他应用出声

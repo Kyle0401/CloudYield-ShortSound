@@ -1,3 +1,4 @@
+// Local short-sound filtering changes, 2026-12-26. GPL-3.0.
 //
 //  ProcessTapMonitor.swift
 //  CloudYield
@@ -17,9 +18,8 @@ final class ProcessTapMonitor {
         var evaluationInterval: TimeInterval = 0.01
         var dbOn: Double = -55
         var dbOff: Double = -65
-        var minOnSeconds: TimeInterval = 0.02
         var minOffSeconds: TimeInterval = 0.10
-        var staleTimeoutSeconds: TimeInterval = 0.35
+        var staleTimeoutSeconds: TimeInterval = 0.08
         var excludeBundleIDSubstrings: [String] = ["netease", "163music"]
     }
 
@@ -55,9 +55,7 @@ final class ProcessTapMonitor {
     private let evalQueue = DispatchQueue(label: "CloudYield.ProcessTapMonitor.Eval", qos: .userInitiated)
     private var timer: DispatchSourceTimer?
 
-    private var audible = false
-    private var pendingTarget: Bool?
-    private var pendingSince: Date?
+    private var filter = ShortSoundFilter()
 
     private var processListListener: AudioObjectPropertyListenerBlock?
     private var defaultOutputListener: AudioObjectPropertyListenerBlock?
@@ -201,8 +199,7 @@ final class ProcessTapMonitor {
 
         tapASBD = nil
         currentExcludedIDs = []
-        pendingTarget = nil
-        pendingSince = nil
+        filter.resetCandidate()
     }
 
     // MARK: - Evaluation
@@ -223,45 +220,14 @@ final class ProcessTapMonitor {
         timer = nil
     }
 
-    private func stableDuration(for target: Bool) -> TimeInterval {
-        target ? config.minOnSeconds : config.minOffSeconds
-    }
-
     private func tick() {
-        let now = Date()
-        var (db, age) = sharedState.snapshot(now: now)
-        if age >= config.staleTimeoutSeconds {
-            db = -Double.infinity
-        }
-
-        let immediateTarget: Bool
-        if audible {
-            immediateTarget = db > config.dbOff
-        } else {
-            immediateTarget = db >= config.dbOn
-        }
-
-        if immediateTarget == audible {
-            pendingTarget = nil
-            pendingSince = nil
-            return
-        }
-
-        if pendingTarget != immediateTarget {
-            pendingTarget = immediateTarget
-            pendingSince = now
-            return
-        }
-
-        guard let since = pendingSince else { return }
-        guard now.timeIntervalSince(since) >= stableDuration(for: immediateTarget) else { return }
-
-        audible = immediateTarget
-        pendingTarget = nil
-        pendingSince = nil
-
+        let now = ProcessInfo.processInfo.systemUptime
+        let (db, age) = sharedState.snapshot(now: now)
+        let level = age < config.staleTimeoutSeconds ? db : -Double.infinity
+        guard let change = filter.update(db: level, at: now, on: config.dbOn,
+                                         off: config.dbOff, release: config.minOffSeconds) else { return }
         DispatchQueue.main.async { [weak self] in
-            self?.onAudibilityChanged?(immediateTarget)
+            self?.onAudibilityChanged?(change)
         }
     }
 
@@ -367,20 +333,20 @@ final class ProcessTapMonitor {
 @available(macOS 14.2, *)
 private final class SharedState {
     private let lock = NSLock()
-    private var lastCallbackTime = Date.distantPast
+    private var lastCallbackTime = -Double.infinity
     private var latestDB: Double = -Double.infinity
 
     func update(db: Double) {
         lock.lock()
-        lastCallbackTime = Date()
+        lastCallbackTime = ProcessInfo.processInfo.systemUptime
         latestDB = db
         lock.unlock()
     }
 
-    func snapshot(now: Date) -> (db: Double, age: TimeInterval) {
+    func snapshot(now: TimeInterval) -> (db: Double, age: TimeInterval) {
         lock.lock()
         let db = latestDB
-        let age = now.timeIntervalSince(lastCallbackTime)
+        let age = now - lastCallbackTime
         lock.unlock()
         return (db, age)
     }

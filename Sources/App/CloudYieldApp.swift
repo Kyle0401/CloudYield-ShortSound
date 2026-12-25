@@ -1,3 +1,4 @@
+// Local short-sound filtering changes, 2026-12-26. GPL-3.0.
 //
 //  CloudYieldApp.swift
 //  CloudYield
@@ -37,6 +38,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         logInfo("应用启动...", module: "App")
         logInfo("日志文件位置: \(Logger.shared.getLogFilePath())", module: "App")
 
+        logInfo("本地短音过滤版启动，触发时间 " + SoundDelay.label(SoundDelay.milliseconds) + "，开机自启" + LaunchAtLoginManager.statusDescription, module: "App")
         // 初始化权限管理器
         permissionManager = PermissionManager()
 
