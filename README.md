@@ -46,6 +46,11 @@ cd CloudYield-ShortSound
 
 构建产物位于 `dist/CloudYield.app`，脚本不会自动安装。测试覆盖六个档位、连续提示音、语音停顿、自动恢复和手动暂停。脚本还会离线分析本机的系统提示音，输出最后一列为 `[]` 表示没有触发暂停。测试使用模拟播放器，不会打断正在播放的音乐。
 
+## 短音过滤版贡献者
+
+- [Kyle0401](https://github.com/Kyle0401) · 短音过滤版开发与维护。
+- [Codex](https://github.com/codex) · OpenAI 编程助手，参与短音过滤逻辑、菜单栏设置和离线测试。
+
 ## 来源与许可
 
 本项目是基于 [lhish 开发的 CloudYield v1.2.2](https://github.com/lhish/CloudYield/tree/47dfd5d4d0a8c33af294ed12e4783e660298321a) 制作的独立修改版，沿用 [GPL-3.0](LICENSE)。原作者为 **lhish**。本版增加了可调的短音过滤、菜单栏设置和离线测试，并调整了音频计时与打包流程。
